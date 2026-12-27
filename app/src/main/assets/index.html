@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CekSehat - Deteksi Dini Penyakit</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .symptom-card.selected {
+            background-color: #eff6ff;
+            border-color: #3b82f6;
+            color: #1d4ed8;
+            box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.15);
+        }
+        .symptom-card.selected .check-icon {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .check-icon {
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 0.2s ease;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Header / Navbar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 bg-blue-600 text-white rounded-xl flex items-center justify-center shadow-md shadow-blue-200">
+                    <i class="fa-solid fa-stethoscope text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight text-slate-900">CekSehat AI</h1>
+                    <p class="text-xs text-slate-500">Deteksi Dini Berdasarkan Gejala</p>
+                </div>
+            </div>
+            <button onclick="resetAll()" class="text-sm font-medium text-slate-500 hover:text-blue-600 transition flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-slate-100">
+                <i class="fa-solid fa-rotate-right"></i>
+                <span class="hidden sm:inline">Ulangi</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 py-6 sm:py-8">
+        
+        <!-- Disclaimer Banner -->
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-6 flex items-start gap-3 text-amber-800">
+            <i class="fa-solid fa-triangle-exclamation text-amber-500 mt-0.5 text-lg"></i>
+            <p class="text-xs sm:text-sm leading-relaxed">
+                <strong>Catatan Penting:</strong> Aplikasi ini hanya memberikan <strong>informasi awal</strong> berdasarkan gejala yang Anda pilih dan <strong>bukan diagnosis medis resmi</strong>. Jika gejala terasa berat atau tidak membaik, segera konsultasikan ke dokter atau fasilitas kesehatan terdekat.
+            </p>
+        </div>
+
+        <!-- Step 1: Pencarian & Pemilihan Gejala -->
+        <section id="symptom-section" class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 sm:p-8 mb-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">Apa yang Anda rasakan?</h2>
+                    <p class="text-sm text-slate-500 mt-1">Pilih satu atau lebih gejala di bawah ini (minimal 2 untuk hasil lebih akurat).</p>
+                </div>
+                <div class="relative w-full sm:w-64">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="search-input" placeholder="Cari gejala..." 
+                        class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
+                </div>
+            </div>
+
+            <!-- Selected Badges -->
+            <div id="selected-container" class="hidden mb-5 pb-4 border-b border-slate-100">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Gejala Dipilih (<span id="selected-count">0</span>)</p>
+                <div id="selected-badges" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Grid Gejala -->
+            <div id="symptoms-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 mb-8"></div>
+
+            <!-- Tombol Analisis -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100">
+                <p id="helper-text" class="text-xs text-slate-500">Belum ada gejala yang dipilih.</p>
+                <button id="analyze-btn" onclick="analyzeSymptoms()" disabled
+                    class="w-full sm:w-auto px-8 py-3.5 bg-blue-600 text-white font-semibold rounded-2xl shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:bg-slate-300 disabled:shadow-none disabled:cursor-not-allowed transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    Analisis Penyakit
+                </button>
+            </div>
+        </section>
+
+        <!-- Step 2: Hasil Analisis -->
+        <section id="result-section" class="hidden space-y-6">
+            <div class="flex items-center justify-between">
+                <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-clipboard-list text-blue-600"></i>
+                    Hasil Analisis Awal
+                </h2>
+                <button onclick="backToSelection()" class="text-sm font-medium text-blue-600 hover:underline flex items-center gap-1">
+                    <i class="fa-solid fa-arrow-left"></i> Ubah Gejala
+                </button>
+            </div>
+            <div id="results-container" class="space-y-4"></div>
+        </section>
+
+    </main>
+
+    <!-- Custom Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-2.5 opacity-0 pointer-events-none transition-all duration-300 z-50">
+        <i id="toast-icon" class="fa-solid fa-circle-info text-blue-400"></i>
+        <span id="toast-message">Pesan notifikasi</span>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-5 mt-12">
+        <div class="max-w-4xl mx-auto px-4 text-center text-xs text-slate-400">
+            &copy; 2026 CekSehat AI — Dibuat untuk edukasi dan skrining awal kesehatan.
+        </div>
+    </footer>
+
+    <script>
+        const SYMPTOMS = [
+            { id: 'demam', label: 'Demam Tinggi', icon: 'fa-temperature-high', category: 'Umum' },
+            { id: 'batuk', label: 'Batuk Kering / Berdahak', icon: 'fa-lungs-virus', category: 'Pernapasan' },
+            { id: 'pilek', label: 'Pilek / Hidung Tersumbat', icon: 'fa-head-side-cough', category: 'Pernapasan' },
+            { id: 'sakit_kepala', label: 'Sakit Kepala', icon: 'fa-head-side-virus', category: 'Umum' },
+            { id: 'nyeri_sendi', label: 'Nyeri Otot & Sendi', icon: 'fa-bone', category: 'Umum' },
+            { id: 'mual', label: 'Mual / Muntah', icon: 'fa-face-dizzy', category: 'Pencernaan' },
+            { id: 'diare', label: 'Diare (BAB Cair)', icon: 'fa-toilet', category: 'Pencernaan' },
+            { id: 'sakit_perut', label: 'Sakit / Perih Perut', icon: 'fa-stomach', category: 'Pencernaan' },
+            { id: 'tenggorokan', label: 'Sakit Tenggorokan', icon: 'fa-comment-slash', category: 'Pernapasan' },
+            { id: 'ruam', label: 'Bintik Merah / Ruam Kulit', icon: 'fa-hand-dots', category: 'Kulit' },
+            { id: 'lemas', label: 'Tubuh Lemas / Lelah', icon: 'fa-battery-quarter', category: 'Umum' },
+            { id: 'sesak', label: 'Sesak Napas', icon: 'fa-wind', category: 'Pernapasan' },
+            { id: 'menggigil', label: 'Menggigil', icon: 'fa-snowflake', category: 'Umum' },
+            { id: 'hilang_penciuman', label: 'Indra Penciuman Menurun', icon: 'fa-ban', category: 'Pernapasan' },
+            { id: 'mata_merah', label: 'Mata Merah / Berair', icon: 'fa-eye', category: 'Umum' }
+        ];
+
+        const DISEASES = [
+            {
+                name: 'Flu / Influenza',
+                severity: 'Ringan - Sedang',
+                severityColor: 'bg-blue-100 text-blue-700',
+                symptoms: ['demam', 'batuk', 'pilek', 'sakit_kepala', 'nyeri_sendi', 'lemas', 'menggigil'],
+                description: 'Infeksi virus yang menyerang sistem pernapasan (hidung, tenggorokan, dan paru-paru).',
+                advice: [
+                    'Istirahat yang cukup minimal 7–8 jam sehari.',
+                    'Perbanyak minum air putih hangat untuk mencegah dehidrasi.',
+                    'Konsumsi obat penurun panas/pereda nyeri jika demam mengganggu.',
+                    'Gunakan masker agar tidak menulari orang sekitar.'
+                ]
+            },
+            {
+                name: 'Demam Berdarah (DBD)',
+                severity: 'Tinggi (Perlu Perhatian)',
+                severityColor: 'bg-red-100 text-red-700',
+                symptoms: ['demam', 'sakit_kepala', 'nyeri_sendi', 'ruam', 'mual', 'lemas'],
+                description: 'Penyakit yang disebabkan oleh virus dengue yang ditularkan melalui gigitan nyamuk Aedes aegypti.',
+                advice: [
+                    'Segera periksa ke dokter/Puskesmas untuk cek darah (trombosit).',
+                    'Perbanyak asupan cairan (air putih, oralit, atau jus jambu).',
+                    'Kompres hangat jika demam tinggi.',
+                    'Hindari obat penurun panas jenis aspirin atau ibuprofen.'
+                ]
+            },
+            {
+                name: 'Maag / GERD (Asam Lambung)',
+                severity: 'Ringan - Sedang',
+                severityColor: 'bg-amber-100 text-amber-700',
+                symptoms: ['sakit_perut', 'mual', 'sesak', 'tenggorokan'],
+                description: 'Gangguan pencernaan akibat meningkatnya asam lambung yang mengiritasi dinding lambung atau kerongkongan.',
+                advice: [
+                    'Makan dengan porsi kecil tetapi lebih sering dan tepat waktu.',
+                    'Hindari makanan pedas, asam, berminyak, serta kopi.',
+                    'Jangan langsung berbaring minimal 2–3 jam setelah makan.',
+                    'Kelola stres dan pertimbangkan obat antasida jika perlu.'
+                ]
+            },
+            {
+                name: 'Diare / Infeksi Pencernaan',
+                severity: 'Sedang',
+                severityColor: 'bg-orange-100 text-orange-700',
+                symptoms: ['diare', 'sakit_perut', 'mual', 'lemas', 'demam'],
+                description: 'Kondisi buang air besar encer lebih dari 3 kali sehari, biasanya akibat infeksi bakteri, virus, atau keracunan makanan.',
+                advice: [
+                    'Minum larutan oralit setiap kali selesai BAB untuk mencegah dehidrasi.',
+                    'Konsumsi makanan lunak (seperti bubur atau pisang).',
+                    'Hindari susu, makanan pedas, dan bersantan sementara waktu.',
+                    'Segera ke dokter jika diare disertai darah atau berlangsung > 2 hari.'
+                ]
+            },
+            {
+                name: 'ISPA / Radang Tenggorokan',
+                severity: 'Ringan - Sedang',
+                severityColor: 'bg-indigo-100 text-indigo-700',
+                symptoms: ['tenggorokan', 'batuk', 'pilek', 'demam', 'sakit_kepala'],
+                description: 'Infeksi saluran pernapasan akut yang menyebabkan peradangan pada tenggorokan atau saluran napas atas.',
+                advice: [
+                    'Berkumur dengan air garam hangat 2–3 kali sehari.',
+                    'Hindari minuman dingin, gorengan, dan asap rokok.',
+                    'Minum air hangat dicampur madu atau lemon untuk melegakan tenggorokan.',
+                    'Istirahat cukup dan jaga kelembapan ruangan.'
+                ]
+            },
+            {
+                name: 'COVID-19',
+                severity: 'Sedang - Tinggi',
+                severityColor: 'bg-rose-100 text-rose-700',
+                symptoms: ['demam', 'batuk', 'lemas', 'hilang_penciuman', 'tenggorokan', 'sesak', 'nyeri_sendi'],
+                description: 'Penyakit menular yang disebabkan oleh virus SARS-CoV-2 yang menyerang saluran pernapasan.',
+                advice: [
+                    'Lakukan tes swab antigen/PCR untuk memastikan kondisi.',
+                    'Isolasi mandiri di rumah dan gunakan masker saat berinteraksi.',
+                    'Pantau suhu tubuh dan saturasi oksigen secara berkala.',
+                    'Segera cari pertolongan medis jika mengalami sesak napas.'
+                ]
+            }
+        ];
+
+        let selectedSymptoms = new Set();
+
+        function renderSymptoms(filterText = '') {
+            const grid = document.getElementById('symptoms-grid');
+            grid.innerHTML = '';
+
+            const filtered = SYMPTOMS.filter(s => 
+                s.label.toLowerCase().includes(filterText.toLowerCase()) ||
+                s.category.toLowerCase().includes(filterText.toLowerCase())
+            );
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-8 text-slate-400 text-sm">Gejala "${filterText}" tidak ditemukan.</div>`;
+                return;
+            }
+
+            filtered.forEach(s => {
+                const isSelected = selectedSymptoms.has(s.id);
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.onclick = () => toggleSymptom(s.id);
+                card.className = `symptom-card ${isSelected ? 'selected' : ''} flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-blue-300 transition text-left w-full`;
+                card.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl ${isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'} flex items-center justify-center transition">
+                            <i class="fa-solid ${s.icon}"></i>
+                        </div>
+                        <div>
+                            <div class="text-sm font-semibold leading-snug">${s.label}</div>
+                            <div class="text-[11px] text-slate-400">${s.category}</div>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-circle-check text-blue-600 text-lg check-icon"></i>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function toggleSymptom(id) {
+            if (selectedSymptoms.has(id)) {
+                selectedSymptoms.delete(id);
+            } else {
+                selectedSymptoms.add(id);
+            }
+            updateUI();
+        }
+
+        function updateUI() {
+            const searchValue = document.getElementById('search-input').value;
+            renderSymptoms(searchValue);
+
+            const container = document.getElementById('selected-container');
+            const badgesDiv = document.getElementById('selected-badges');
+            const countSpan = document.getElementById('selected-count');
+            const analyzeBtn = document.getElementById('analyze-btn');
+            const helperText = document.getElementById('helper-text');
+
+            countSpan.textContent = selectedSymptoms.size;
+
+            if (selectedSymptoms.size > 0) {
+                container.classList.remove('hidden');
+                badgesDiv.innerHTML = '';
+                selectedSymptoms.forEach(id => {
+                    const sym = SYMPTOMS.find(s => s.id === id);
+                    const badge = document.createElement('span');
+                    badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-full text-xs font-medium';
+                    badge.innerHTML = `
+                        ${sym.label}
+                        <button onclick="toggleSymptom('${id}')" class="hover:text-blue-900 ml-0.5"><i class="fa-solid fa-xmark"></i></button>
+                    `;
+                    badgesDiv.appendChild(badge);
+                });
+                analyzeBtn.disabled = false;
+                helperText.textContent = `${selectedSymptoms.size} gejala siap dianalisis.`;
+            } else {
+                container.classList.add('hidden');
+                analyzeBtn.disabled = true;
+                helperText.textContent = 'Belum ada gejala yang dipilih.';
+            }
+        }
+
+        function analyzeSymptoms() {
+            if (selectedSymptoms.size === 0) {
+                showToast('Pilih minimal 1 gejala terlebih dahulu!');
+                return;
+            }
+
+            const results = DISEASES.map(disease => {
+                const matched = disease.symptoms.filter(s => selectedSymptoms.has(s));
+                const percentage = Math.round((matched.length / disease.symptoms.length) * 100);
+                return {
+                    ...disease,
+                    matchedCount: matched.length,
+                    matchedLabels: matched.map(id => SYMPTOMS.find(s => s.id === id).label),
+                    percentage: percentage
+                };
+            })
+            .filter(d => d.matchedCount > 0)
+            .sort((a, b) => b.percentage - a.percentage || b.matchedCount - a.matchedCount);
+
+            displayResults(results);
+        }
+
+        function displayResults(results) {
+            const container = document.getElementById('results-container');
+            container.innerHTML = '';
+
+            if (results.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center">
+                        <i class="fa-solid fa-notes-medical text-4xl text-slate-300 mb-3"></i>
+                        <h3 class="font-bold text-slate-800">Tidak Ada Kecocokan Spesifik</h3>
+                        <p class="text-sm text-slate-500 mt-1">Gejala yang Anda pilih belum cocok dengan pola penyakit di database kami. Silakan konsultasikan ke dokter.</p>
+                    </div>
+                `;
+            } else {
+                results.forEach((item, index) => {
+                    const isTop = index === 0;
+                    const barColor = item.percentage >= 60 ? 'bg-red-500' : item.percentage >= 40 ? 'bg-amber-500' : 'bg-blue-500';
+                    const card = document.createElement('div');
+                    card.className = `bg-white rounded-3xl border ${isTop ? 'border-blue-300 ring-2 ring-blue-100' : 'border-slate-200'} p-5 sm:p-6 shadow-sm transition`;
+                    card.innerHTML = `
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                ${isTop ? '<span class="px-2.5 py-0.5 bg-blue-600 text-white text-[10px] font-bold uppercase rounded-full">Paling Mungkin</span>' : ''}
+                                <h3 class="text-lg font-bold text-slate-900">${item.name}</h3>
+                            </div>
+                            <span class="self-start sm:self-auto px-3 py-1 rounded-full text-xs font-semibold ${item.severityColor}">
+                                ${item.severity}
+                            </span>
+                        </div>
+
+                        <p class="text-sm text-slate-600 mb-4">${item.description}</p>
+
+                        <div class="mb-4">
+                            <div class="flex justify-between text-xs font-semibold mb-1.5">
+                                <span class="text-slate-500">Tingkat Kecocokan (${item.matchedCount} dari ${item.symptoms.length} gejala)</span>
+                                <span class="text-slate-900">${item.percentage}%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full ${barColor} rounded-full transition-all duration-700" style="width: ${item.percentage}%"></div>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Gejala yang Cocok:</p>
+                            <div class="flex flex-wrap gap-1.5">
+                                ${item.matchedLabels.map(l => `<span class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs">${l}</span>`).join('')}
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-100">
+                            <p class="text-xs font-bold text-slate-700 mb-2 flex items-center gap-1.5">
+                                <i class="fa-solid fa-kit-medical text-blue-600"></i>
+                                Saran Penanganan Awal:
+                            </p>
+                            <ul class="space-y-1.5 text-xs sm:text-sm text-slate-600 list-disc list-inside">
+                                ${item.advice.map(a => `<li>${a}</li>`).join('')}
+                            </ul>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            }
+
+            document.getElementById('symptom-section').classList.add('hidden');
+            document.getElementById('result-section').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function backToSelection() {
+            document.getElementById('result-section').classList.add('hidden');
+            document.getElementById('symptom-section').classList.remove('hidden');
+        }
+
+        function resetAll() {
+            selectedSymptoms.clear();
+            document.getElementById('search-input').value = '';
+            backToSelection();
+            updateUI();
+            showToast('Pilihan gejala telah direset.');
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = message;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('opacity-100');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none');
+                toast.classList.remove('opacity-100');
+            }, 2500);
+        }
+
+        document.getElementById('search-input').addEventListener('input', (e) => {
+            renderSymptoms(e.target.value);
+        });
+
+        renderSymptoms();
+    </script>
+</body>
+</html>
